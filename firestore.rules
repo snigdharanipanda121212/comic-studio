@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    // Validation for "Creation" entity
+    function isValidCreation(data) {
+      return data.keys().hasAll(['userId', 'type', 'prompt', 'content', 'createdAt'])
+        && data.keys().size() <= 6
+        && data.userId == request.auth.uid
+        && data.type in ['script', 'image', 'board']
+        && data.prompt is string && data.prompt.size() <= 5000
+        && data.content is string && data.content.size() <= 1000000 // 1MB limit for safety
+        && data.createdAt == request.time
+        && (data.get('metadata', null) == null || data.metadata is map);
+    }
+
+    // Validation for "Connector" entity
+    function isValidConnector(data) {
+      return data.keys().hasAll(['userId', 'name', 'url', 'type', 'createdAt'])
+        && data.keys().size() == 5
+        && data.userId == request.auth.uid
+        && data.name is string && data.name.size() <= 200
+        && data.url is string && data.url.size() <= 2000
+        && data.type in ['mcp', 'webhook', 'api']
+        && data.createdAt == request.time;
+    }
+
+    // --- Rules ---
+    match /creations/{creationId} {
+      allow get: if isOwner(existing().userId);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      
+      allow create: if isSignedIn() 
+        && isValidId(creationId)
+        && isValidCreation(incoming());
+      
+      allow delete: if isOwner(existing().userId);
+      
+      // Updates usually not needed for comic creations once generated, 
+      // but if we allow it, it must be strict.
+      allow update: if false; 
+    }
+
+    match /connectors/{connectorId} {
+      allow get: if isOwner(existing().userId);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      
+      allow create: if isSignedIn() 
+        && isValidId(connectorId)
+        && isValidConnector(incoming());
+      
+      allow delete: if isOwner(existing().userId);
+      allow update: if false;
+    }
+  }
+}

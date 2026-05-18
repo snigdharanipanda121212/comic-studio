@@ -1,0 +1,41 @@
+{
+  "entities": {
+    "Creation": {
+      "title": "Creative Asset",
+      "description": "A generated creative asset including scripts, images, or boards.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "The UID of the owner" },
+        "type": { "type": "string", "enum": ["script", "image", "board"] },
+        "prompt": { "type": "string" },
+        "content": { "type": "string", "description": "Text content or data URL" },
+        "metadata": { "type": "object", "description": "Extra info like platform, tone, or palette" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "prompt", "content", "createdAt"]
+    },
+    "Connector": {
+      "title": "External Connector",
+      "description": "Config for connecting to external apps or MCP servers.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "The UID of the owner" },
+        "name": { "type": "string" },
+        "url": { "type": "string" },
+        "type": { "type": "string", "enum": ["mcp", "webhook", "api"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "url", "type", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/creations/{creationId}": {
+      "schema": "Creation",
+      "description": "User generated creative assets"
+    },
+    "/connectors/{connectorId}": {
+      "schema": "Connector",
+      "description": "User defined external connectors"
+    }
+  }
+}
